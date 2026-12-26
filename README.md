@@ -8,20 +8,29 @@ An instruction-set simulator exposes register changes that are normally hidden b
 
 The CPU implements a limited set of instruction forms and keeps x0 fixed. The trace records accepted and rejected operations. The independent register hazard analysis identifies reads of registers previously written in the trace and reports producer/consumer distance; it does not model a physical pipeline.
 
+### Register dependency accounting
+
+The hazard module parses the supported arithmetic subset and identifies read-after-write dependencies by tracking the most recent writer of each register.
+
 ```mermaid
 flowchart TD
-    A["Assembly-like instruction sequence"]
-    B["Execute supported register operations"]
-    C["Inspect read-after-write dependencies"]
-    D["Register and hazard report"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["CLI or local HTTP response"]
+    A["Instruction text sequence"] --> B["Split operation and operands"]
+    B --> C{"Supported form and register names?"}
+    C -->|No| D["Record invalid instruction"]
+    C -->|Yes| E["Identify registers read and destination"]
+    E --> F{"A read register has a prior writer?"}
+    F -->|Yes| G["Record producer, consumer and instruction distance"]
+    F -->|No| H["No dependency recorded"]
+    G --> I{"Destination is x0?"}
+    H --> I
+    I -->|Yes| J["Do not track zero-register write"]
+    I -->|No| K["Update latest writer"]
+    J --> L{"More instructions?"}
+    K --> L
+    D --> L
+    L -->|Yes| B
+    L -->|No| M["RAW hazards and invalid instruction count"]
 ```
-
-The two branches use the same input. `register_hazards.py` contributes its own findings to the report assembled by `instruction_trace.py`, so the results can be inspected side by side.
 
 ## Getting started
 
